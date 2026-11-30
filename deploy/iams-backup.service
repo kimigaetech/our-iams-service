@@ -1,0 +1,11 @@
+# Daily backup: /etc/systemd/system/iams-backup.service + iams-backup.timer, then systemctl enable --now iams-backup.timer
+[Unit]
+Description=IAMS backup
+
+[Service]
+Type=oneshot
+User=iams
+WorkingDirectory=/opt/iams
+EnvironmentFile=/opt/iams/.env
+ExecStart=/usr/local/bin/bun scripts/backup.js --keep 14
+ExecStartPost=/usr/local/bin/bun scripts/restore-check.js

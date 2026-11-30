@@ -1,0 +1,23 @@
+# systemd unit: /etc/systemd/system/iams.service
+#   useradd --system --home /opt/iams iams && systemctl enable --now iams
+[Unit]
+Description=IAMS equipment accounting
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=iams
+WorkingDirectory=/opt/iams
+EnvironmentFile=/opt/iams/.env
+ExecStart=/usr/local/bin/bun server/main.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/iams/data
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
