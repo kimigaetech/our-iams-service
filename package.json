@@ -12,6 +12,7 @@
     "start": "bun server/main.js",
     "dev": "bun --watch server/main.js",
     "demo": "bun server/main.js --demo",
+    "cell": "bun server/main.js --cell",
     "test": "bun test tests"
   },
   "dependencies": {
