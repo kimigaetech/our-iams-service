@@ -83,11 +83,11 @@ export async function seedDemo({ center, ledger, db, local, appUrl }) {
   // Mike, the USA: a yearly Network plan paid through PayPal a year ago; the renewal is not paid yet.
   const brooks = await org(mike, { name: "Brooks Hardware", plan: "network", period: "y", age: 380 });
   db.query("UPDATE orgs SET status = 'active', trial_until = ?, period_end = ? WHERE id = ?").run(now - 380 * DAY, now - 367 * DAY, brooks.id);
+  db.query("UPDATE orgs SET overrides = ? WHERE id = ?").run(JSON.stringify({ discount: 15, note: "Early customer, 15% for two years" }), brooks.id);
   await paid(brooks, "paypal", { paidAgo: 367 });
   db.query("UPDATE orgs SET status = 'past_due', status_at = ? WHERE id = ?").run(now - 2 * DAY, brooks.id);
   const open = ledger.issue(center.orgRow(brooks.id));
   db.query("UPDATE invoices SET created_at = ?, due_at = ? WHERE id = ?").run(now - 5 * DAY, now - 2 * DAY, open.id);
-  db.query("UPDATE orgs SET overrides = ? WHERE id = ?").run(JSON.stringify({ discount: 15, note: "Early customer, 15% for two years" }), brooks.id);
 
   for (const o of [batumi, kutaisi, keller, brooks]) await center.pushEnt(o.id);
 
