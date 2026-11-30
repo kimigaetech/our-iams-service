@@ -351,8 +351,10 @@ a.tl:hover .t1 { color: var(--accent); }
 .lang-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 10px; border-radius: var(--r); color: var(--muted); font-weight: 600; font-size: .88em; }
 .lang-btn:hover { background: var(--hover); color: var(--text); }
 .menu { display: flex; flex-direction: column; min-width: 220px; padding: 6px; gap: 0; }
-.menu a, .menu button { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); color: var(--text); }
-.menu a:hover, .menu button:hover { background: var(--hover); text-decoration: none; }
+/* Menu rows only: the look switcher and the language rows inside the menu keep their own buttons (palette dots, segments). */
+.menu :is(a, button):not(.look-flat *, .menu-lang *) { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); color: var(--text); }
+.menu :is(a, button):not(.look-flat *, .menu-lang *):hover { background: var(--hover); text-decoration: none; }
+.menu .look-flat { padding: 6px 10px; }
 .menu hr { margin: 6px 0; }
 .menu .who { padding: 8px 10px; }
 
@@ -779,6 +781,7 @@ tr.bad-row td { color: var(--bad); }
 .invoice-doc table tfoot td { font-weight: 500; }
 .invoice-doc table tfoot tr.strong td { font-weight: 700; font-size: 1.05em; }
 .filters { margin-bottom: 4px; } .filters input[type=search] { min-width: 260px; flex: 1; max-width: 420px; }
+.filters select { width: auto; min-width: 180px; }
 .provider-box { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .demo-card .eyebrow { margin-top: 4px; }
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--hover); }
@@ -786,6 +789,7 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--hover); }
   .org-grid { grid-template-columns: 1fr; }
   .hero-preview { transform: none; }
   .filters input[type=search] { min-width: 0; }
+  .filters select { flex: 1; min-width: 140px; }
   .land-foot { padding: 20px 16px 96px; }
 }
 @media print {

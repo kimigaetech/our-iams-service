@@ -59,7 +59,7 @@ export async function orgs(route) {
   status.onchange = apply; region.onchange = apply;
   return h("div", { class: "page" }, head(t("con.n.orgs"), t("con.orgsSub", { n: items.length })),
     h("div", { class: "row wrap filters" }, search, status, region),
-    h("div", { class: "card flush" }, orgTable(items)));
+    h("div", { class: "card flush" }, items.length ? orgTable(items) : empty("store", t("con.noOrgs"))));
 }
 
 export async function org(route) {
