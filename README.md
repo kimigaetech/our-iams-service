@@ -1,180 +1,135 @@
-# IAMS
+# KimigaeTech IAMS
 
-Equipment accounting for retail chains in Georgia, and for any company that keeps the books of physical equipment:
-receiving, shipments between sites with acceptance, assignment, repairs and maintenance, disposal with approval,
-audits with a phone camera, repair requests from stores, QR labels, room and floor plans, a map of sites, IT
-records, accounting registers and reports. Interface and data in Georgian, English and Russian; amounts in GEL
-with conversion at the National Bank of Georgia rate.
+Equipment accounting for retail chains, as a service: receiving, shipments between stores with acceptance,
+repairs and maintenance, disposal with approval, audits with a phone camera, repair requests from stores, QR
+labels, floor plans, a map of sites, IT records and accounting registers. For clients in the USA, the European
+Union and Georgia; interface and data in Georgian, English and Russian.
 
-One installation keeps the books of one company, on its own server. Administrators set it up; staff get the
-actions they need, limited to their sites.
+A client signs up, creates organizations (one per company) and adds its people inside each of them. Every
+organization has its own database, its own plan and, if needed, its own card or company details for invoices.
+The team of the platform sees every organization and its owner, keeps the plans and their limits, and the site.
 
 Plain Bun (HTTP, SQLite, password hashing) and `sharp` for photos. No framework, no build step.
 
+**Live:** https://iams.kimigae.tech · `bun run demo` shows every role with one click (below).
+
 [Русский](README_RU.md)
 
-![Dashboard](docs/screenshots/01-dashboard.png)
+![The main page](docs/screenshots/01-landing.png)
 
-| | |
+| Organizations of a client | Plan, usage and payment of one organization |
 |---|---|
-| ![Unit card with its history](docs/screenshots/03-unit-card.png) | ![A shipment between sites](docs/screenshots/04-shipment.png) |
-| ![Accounts and sign-ups waiting for approval](docs/screenshots/05-accounts.png) | ![The dashboard in Georgian](docs/screenshots/30-dashboard-georgian.png) |
+| ![Organizations with usage of their plans](docs/screenshots/04-client-orgs.png) | ![Plan, limits and the short address](docs/screenshots/05-org-plan.png) |
+| **How to pay: a saved card, a provider, a transfer** | **An invoice as a document** |
+| ![Payment choice: Bank of Georgia, transfer, PayPal](docs/screenshots/06-pay-dialog.png) | ![Invoice with the seller, the buyer and the tax note](docs/screenshots/07-invoice.png) |
+| **The console of the team** | **One organization in the console** |
+| ![Revenue, open invoices, organizations by status and region](docs/screenshots/08-console.png) | ![Owner, plan, overrides, invoices and usage](docs/screenshots/09-console-org.png) |
+| **The books inside an organization** | **Access of support, given by the organization** |
+| ![The dashboard of Batumi Market](docs/screenshots/12-org-books.png) | ![Support access for a number of days](docs/screenshots/13-org-support-access.png) |
 
-Three layouts: sidebar from 1024 px, an icon rail from 640 px, top bar and bottom tabs on a phone (checked at 390,
-768, 1280 and 1440 px).
-
-| | | |
+| The client, on a phone | Store staff, on a phone | The console, on a phone |
 |---|---|---|
-| ![Equipment on a tablet](docs/screenshots/21-equipment-tablet.png) | ![Dashboard on a phone](docs/screenshots/22-dashboard-phone.png) | ![Equipment on a phone](docs/screenshots/23-equipment-phone.png) |
+| ![Organizations on a phone](docs/screenshots/21-client-orgs-phone.png) | ![Repair requests of a store](docs/screenshots/23-store-staff-phone.png) | ![Console overview on a phone](docs/screenshots/24-console-phone.png) |
 
-```
+More in [docs/screenshots](docs/screenshots): pricing, the demo sign-in, plans, payment settings, the Paddle test
+checkout, a tablet. `bun tools/shots-saas.js` is not part of the repository; the shots come from `bun run demo`.
+
+## Run locally
+
+```sh
 bun install
-bun run start        # the product on :8790; the first visit sets the company and its first administrator
-bun run demo         # demo on :8791: one-click sign-in as the administrator or any staff, data stays in the browser
-bun test             # core rules, server flows, the second factor, the Telegram bot, mail and DKIM, QR codes
+bun run demo     # :8791, sample platform, every account on the sign-in page, fresh data on each start
+bun run start    # :8790, an empty platform; the server log prints a one-time link for its first owner
+bun test         # 37 tests: the books, the platform end to end, plans and taxes, mail, QR, TOTP, Telegram
 ```
+
+### The demo
+
+`bun run demo` starts the platform with the data it would have after a few months of work. Payments go through
+local test pages of the providers (`/mockpay/…`) that sign their webhooks the way the real ones do, so the whole
+path runs: checkout → webhook → invoice paid → organization active. Letters are kept, not sent: Console → Sign-in
+and mail → Mail.
+
+| Who | Login | Sees |
+|---|---|---|
+| Owner of the platform | `tamar` | Everything: organizations, clients, invoices, plans, the site, the team, payments, cells |
+| Support | `lela` | Conversations, organizations, a look inside one when it gives access |
+| Billing | `giorgi` | Plans, overrides, invoices, payments, refunds |
+| Client, Georgia | `nino` | Batumi Market (Business, paid by a saved Bank of Georgia card), Kutaisi Stores (read-only after the trial) |
+| Client, EU | `anna` | Keller Haushaltswaren on trial; pays through Paddle, or by invoice as a company with a VAT number |
+| Client, USA | `mike` | Brooks Hardware, a yearly plan whose renewal is unpaid; pays through PayPal |
+| People of Batumi Market | `keti`, `dato`, `irma` | A store, a technician, an accountant: sign-in by login at `/o/1001` |
+
+## How it works
+
+| Level | Who | Where |
+|---|---|---|
+| **Platform** | the team of KimigaeTech: owner, support, billing, content, viewer | `/#/console…` |
+| **Client** | an account with e-mail, a second factor, Google or Microsoft sign-in; a country, billing details, saved cards | `/#/`, `/#/billing` |
+| **Organization** | the books of one company; its people sign in with a login inside it | `/o/<number>/` (a short name `/o/<name>` with an active plan) |
+
+- **Cells.** Organizations live in cells, one SQLite file each, next to their photos and backups. The center keeps
+  accounts, plans and money and talks to a cell with signed commands; an organization moves between cells with
+  its data. One cell during the beta (Contabo, Germany).
+- **The bridge.** "Open" signs the client into its organization as the owner, with a token signed by the cell's
+  key and valid once. Support gets in the same way, only while the organization's administrator allows it, with a
+  banner and a record in the log.
+- **Plans.** Limits (units, sites, accounts, storage, API tokens, webhooks) and parts of the product. The client's
+  overrides apply to all its organizations, an organization's own come on top: a price, a discount, a limit, a
+  longer trial. A write that would grow past a limit is rolled back; reading and export are never stopped.
+- **Life of an organization.** Trial → active → payment due (grace) → read-only → suspended. Paying brings it back.
+- **Money.** Our own ledger is the source of truth: invoices `KT-<year>-<n>`, payments, refunds, saved cards.
+  Providers only move money:
+
+| Provider | For | How |
+|---|---|---|
+| Paddle | USA, EU | the seller of record: adds and pays sales tax and EU VAT |
+| Bank of Georgia | Georgia | cards in GEL; the card is saved and renews the next period by itself |
+| PayPal | everybody | orders, captured when the payer comes back |
+| Bank transfer | companies | the invoice shows the bank details; the team marks it paid |
+| Stripe | — | the adapter is there, off by default |
+
+- **Jurisdiction.** The installation is Georgian or American: it decides the law of the terms and how money reaches
+  the seller by default (a Georgian installation takes Georgian cards through Bank of Georgia). Private persons in
+  the EU pay only through Paddle; EU companies with a VAT number get the reverse charge.
+- **Documents.** Terms, privacy policy, data processing agreement, addenda for the EU and the USA. A new version
+  is published in the console; clients accept it at their next sign-in.
 
 ## How it is built
 
 ```
 shared/      the business logic, the same on the server and in the browser
-  model.js       vocabulary: states, operations, permissions and their templates, protocol of acts, default settings
-  core.js        handle(store, ctx, method, path, body): every rule of the books, accounts, notices, change log, import, reports
-  instance.js    the first start, the demo accounts
-  tree.js        class tree: inherited fields, examples for placeholders, dashboard tiles
-  accounting.js  useful life and straight-line depreciation
-  notices.js     notice kinds and texts (the bell, letters, Telegram)
-  generator.js   sample data, removable in one step
-  password.js    password policy with an entropy estimate
-  qr.js          QR codes and Code 128 for labels and the authenticator setup
-  brand.js       the product name: the one file a renamed deployment changes
-server/      Bun.serve
-  main.js        routes, the books, files, background jobs
-  auth.js        sign-up rules, sign-in, second factor, root, confirmation, reset, invitations, sessions
-  totp.js        authenticator codes (RFC 6238) and recovery codes
-  telegram.js    the bot: linking accounts, codes, notices, the support chat
-  support.js     conversations with the administrators, for guests too
-  oauth.js       Google and Microsoft sign-in (OpenID Connect with PKCE)
-  mail/          message, DKIM, DNS, SMTP (direct or relay), queue with retries, letters
-  integrations.js API tokens and webhooks
-  netcheck.js    daily checks of domains (RDAP) and certificates (TLS), public addresses only
-  admin.js       administration: sign-in rules, mail, Telegram, support, accounts
-public/      the browser app: ES modules, one CSS design system, a service worker
-  js/local.js    the `demo` backend: IndexedDB store + shared/core.js
-scripts/     backup.js, restore-check.js
-deploy/      systemd units, Caddyfile; Dockerfile at the root
+  core.js        handle(store, ctx, method, path, body): every rule of the books
+  plans.js       limits, features, overrides, statuses
+  jurisdiction.js  installations, regions, providers by region, taxes
+server/
+  main.js        the center with its local cell; --cell, --demo
+  center.js      clients, the team, organizations, the console, content, documents
+  cell.js        organizations of a region: create, entitlements, usage, export, import, move
+  org.js         one organization: its database, sign-in, the books, photos, API and webhooks
+  billing/       ledger.js, providers.js (Paddle, Bank of Georgia, PayPal, Stripe), mock.js (the stand-in)
+  auth.js        accounts, sign-in, second factor, reset, invitations; the same for the platform and organizations
+  legal/         the first versions of the documents
+  demo.js        the data of `bun run demo`
+public/      the browser app: ES modules, one CSS design system
+  js/platform.js the site, the client area and the console; js/app.js the app of an organization
+tests/       platform.test.js runs the real server, a second cell on another process and the stand-in
 ```
-
-The books are a set of documents in SQLite on the server and in IndexedDB in the demo. Both run the same `core.js`,
-so the demo behaves exactly like the product.
-
-## The structure: class → model → unit
-
-| level | what it is | holds |
-|---|---|---|
-| **class** | a kind of equipment; classes nest at any depth | fields (inherited by subclasses), example for hints, maintenance interval, useful life, code |
-| **model** | a make and model inside a class | values of "model" fields, size (for room plans), price, useful life, kit of components, photo |
-| **unit** | one physical item with an inventory number | state, site, room, holder, serial, "unit" fields, cost, warranty, maintenance dates |
-
-The tree is free: rename, nest, add fields. The spine is not: that keeps operations, reports and imports the same.
-
-## Glossary (one word, one meaning)
-
-| state | meaning |
-|---|---|
-| In stock | on the books, not working |
-| In use | working at its site |
-| In transit | shipped, not yet accepted by the receiving site |
-| Under repair | at a service company or with an engineer |
-| Missing | not found by an audit or did not arrive with a shipment |
-| Awaiting disposal | disposal requested, decision pending |
-| Disposed | taken off the books for good |
-
-Operations: receiving, shipment, acceptance, assignment, put into use / move to stock, repair / back from repair,
-maintenance (parts, meter, next date), disposal (approval, four eyes), audit, assembly / taking apart of kits.
-Every operation has a number (`2026-00042`), a printable act with named signatures and an entry in the journal.
-
-## Settings
-
-- **Rules**: inventory number pattern (`{site}`, `{class}`, `{yyyy}`, `{yy}`, `{seq:N}`), states after receiving and
-  acceptance, acceptance of shipments, approval of disposals, maintenance and warranty, depreciation, due times of
-  repair requests by priority.
-- **Protocol of acts**: for every step, the fields and photo reports that become required (a photo of every
-  placement, documents at receiving, photos at acceptance…).
-- **Reasons** of operations in three languages.
-- **Security**: the second step at every sign-in for everybody, how long the change log is kept.
-- **Integrations**: API tokens and webhooks. **Data**: export and import of everything as JSON.
-
-## People and access
-
-- **Administrators** set the instance up and can do everything: settings, accounts, sign-up rules, mail, the bot,
-  support. This is never given to staff.
-- **Staff** have the permissions on their account — operations, approvals, reference data, reports, the change log —
-  limited to their sites when sites are set. **Templates** (Manager, Storekeeper, Technician, Accountant, Store
-  staff, Viewer, or your own) fill them in one click.
-- Accounts sign in with a **login** and a password. An e-mail and a linked Telegram are optional; Google and
-  Microsoft sign-in when an administrator turns it on.
-- **Sign-up** is on or off. It may require an e-mail and / or Telegram; a new account gets the chosen template at
-  once (auto-approval) or waits with no permissions until an administrator approves or edits it.
-- **Second step**: an authenticator app (TOTP), a code by Telegram or by e-mail, with ten recovery codes; can be
-  required for everybody.
-- **A forgotten password**: a link by e-mail or by Telegram, as the person chooses.
-- **Root**: a file `ADMIN.env` next to the app with `LOGIN=` and `PASSWORD=` lines, read at every sign-in.
-
-## Support
-
-Everybody can write to the administrators, signed in or not (a guest keeps the conversation in the browser). A new
-message goes to the support chat in Telegram, to the administrators' bell and to the support address; the answer
-goes back by Telegram or e-mail. A reply to the bot's message in the support chat lands in the conversation.
-WhatsApp and e-mail are offered to continue outside the site, with the number of the conversation. From a
-conversation an administrator can hand over a password reset link.
-
-## Telegram
-
-Administration → Telegram: the token from @BotFather, polling (works behind any network) or a webhook
-(`POST /api/telegram/webhook` with a secret header). `/bind <code>` in a group makes it the support chat. People link
-Telegram in the profile; codes, password links and notices come there.
-
-## Mail
-
-Administration → Mail. Three modes: **log** (nothing is sent; letters are readable in the administration, for
-development), **relay** (through the provider's SMTP server, port 587 with STARTTLS or 465 with TLS) and **direct**
-(to the recipients' servers on port 25, signed with DKIM; the page checks SPF, DKIM, DMARC, A and PTR records).
-
-## Demo
-
-`bun run demo` starts the server with `--demo`. The sign-in page lists the administrator and staff by template; one
-click signs in. The books live in IndexedDB of that browser. "Reset demo" starts over; "First steps → Fill with
-sample data" makes a chain with three years of history.
-
-A reference database: export the books (Settings → Data → Download JSON) and save it as `data/reference.json` on the
-demo server; every new demo starts from it.
-
-## API
-
-Settings → Integrations makes tokens; `/api/v1/<path>` with `Authorization: Bearer iams_…` answers like the app's
-own API with the permissions given to the token. Webhooks POST events signed with HMAC-SHA256. The help page "API
-and webhooks" lists the endpoints.
 
 ## Running it
 
-- Behind HTTPS (`deploy/Caddyfile`), with `APP_URL` set: cookies become `Secure`, links in letters point there.
-- As a service: `deploy/iams.service`; or `docker build -t iams .` and run it with a volume on `/data`.
-- Data: `DATA_DIR/iams.sqlite` and `DATA_DIR/files/`. The key that seals secrets: `DATA_DIR/secret.key` or
-  `SECRET_KEY`.
-- Backups: `bun scripts/backup.js --keep 14` (a consistent copy while the server runs, and the photos);
-  `bun scripts/restore-check.js` proves the newest copy opens. `deploy/iams-backup.timer` runs both daily.
-  **Keep the key apart from the backups**: without it the sealed secrets cannot be read back.
-- Monitoring: `GET /api/health` (liveness), `GET /api/metrics` (Prometheus text; set `METRICS_TOKEN`).
-
-## Brand
-
-The product name, the logo letters, the domain, an optional "Powered by" link and the "What's new" panel are in
-`shared/brand.js`. The company name comes from the settings.
+- Behind HTTPS with `APP_URL` set. Data: `DATA_DIR/center.sqlite`, `DATA_DIR/cells/<cell>/orgs/<id>/`.
+- `SECRET_KEY` seals secrets (provider keys, authenticator secrets); every cell of a platform uses the same one.
+- A second cell: the same code with `bun run cell` (`CELL_ID`, `CELL_REGION`, `CELL_SECRET`, `APP_URL`), added in
+  Console → Cells.
+- Payment providers: Console → Payments and seller. Webhooks go to `/api/pay/<provider>/webhook`; for Paddle set
+  the default payment link to `/pay/paddle`.
+- Backups: `bun scripts/backup.js --keep 14` copies the center and every organization consistently while the
+  server runs; `bun scripts/restore-check.js` opens the newest copy.
+- Monitoring: `GET /api/health`, `GET /api/metrics` (Prometheus text; `METRICS_TOKEN`).
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for personal, educational,
-research, charitable and government use. Business use needs a commercial license, which also allows keeping changes
-private: see [COMMERCIAL.md](COMMERCIAL.md) ([на русском](COMMERCIAL_RU.md)). Third-party components:
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). KimigaeTech runs this service under
+the exception listed in [COMMERCIAL.md](COMMERCIAL.md) ([на русском](COMMERCIAL_RU.md)). Third-party components:
 [THIRD_PARTY.md](THIRD_PARTY.md).
