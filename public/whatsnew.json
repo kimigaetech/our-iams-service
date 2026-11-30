@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "date": "2026-11-30",
+    "title": {
+      "en": "KimigaeTech IAMS is open",
+      "ru": "KimigaeTech IAMS открыт",
+      "ka": "KimigaeTech IAMS გაიხსნა"
+    },
+    "text": {
+      "en": "Equipment accounting for retail chains: receiving, shipments, repairs, disposal with approval, audits with a phone camera, repair requests, QR labels and accounting registers.",
+      "ru": "Учёт оборудования для торговых сетей: поступление, отправки, ремонты, ликвидация с одобрением, инвентаризация камерой телефона, заявки на ремонт, QR-этикетки и бухгалтерские ведомости.",
+      "ka": "აღჭურვილობის აღრიცხვა სავაჭრო ქსელებისთვის: მიღება, გაგზავნა, შეკეთება, ჩამოწერა დამტკიცებით, ინვენტარიზაცია ტელეფონის კამერით, შეკეთების განაცხადები, QR ეტიკეტები და საბუღალტრო უწყისები."
+    }
+  }
+]

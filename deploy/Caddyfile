@@ -1,5 +1,5 @@
 # Caddy in front of IAMS: HTTPS certificates are obtained and renewed by Caddy itself.
-iams.example.com {
+iams.kimigae.tech {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8790
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"

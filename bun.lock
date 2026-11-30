@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "iams",
+      "name": "kimigaetech-iams",
       "dependencies": {
         "jsqr": "1.4.0",
         "sharp": "^0.35.5",
