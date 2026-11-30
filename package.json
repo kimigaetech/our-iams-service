@@ -1,0 +1,21 @@
+{
+  "name": "iams",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "description": "IAMS: equipment accounting for retail chains, one company per installation",
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "scripts": {
+    "start": "bun server/main.js",
+    "dev": "bun --watch server/main.js",
+    "demo": "bun server/main.js --demo",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "sharp": "^0.35.5"
+  }
+}
