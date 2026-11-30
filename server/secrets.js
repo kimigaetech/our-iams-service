@@ -1,6 +1,6 @@
 // Secrets at rest (DKIM key, OAuth client secrets, SMTP password, PIN codes of SIM cards…): AES-256-GCM.
 // The key: SECRET_KEY (base64 of 32 bytes) or DATA_DIR/secret.key, created on the first start.
-import { createCipheriv, createDecipheriv, randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,3 +42,18 @@ export function sameText(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && timingSafeEqual(x, y);
 }
+
+/** A signed payload for another process holding the same key: base64url(JSON) + "." + HMAC-SHA256. */
+export function signPayload(secret, data) {
+  const body = Buffer.from(JSON.stringify(data)).toString("base64url");
+  return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+}
+/** The data of a signed payload, or null when the signature does not match. */
+export function verifySigned(secret, token) {
+  const [body, sig] = String(token ?? "").split(".");
+  if (!body || !sig) return null;
+  if (!sameText(createHmac("sha256", secret).update(body).digest("base64url"), sig)) return null;
+  try { return JSON.parse(Buffer.from(body, "base64url").toString("utf8")); } catch { return null; }
+}
+/** HMAC-SHA256 in hex, for signatures of requests between the center and the cells. */
+export const hmacHex = (secret, text) => createHmac("sha256", secret).update(text).digest("hex");

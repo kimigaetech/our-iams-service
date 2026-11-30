@@ -26,7 +26,15 @@ const LOGIN_RE = /^[a-z0-9][a-z0-9._-]{1,39}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LANGS = ["ka", "en", "ru"];
 
-export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDir, members }) {
+/**
+ * The same accounts machinery serves the platform and every organization:
+ *   base        path prefix of the app ("" for the platform, "/o/<n>" for an organization)
+ *   cookieName  the session cookie (scoped to base)
+ *   kinds       first: the kind of the first account; signup: the kind sign-up makes (and the one held by
+ *               sign-up rules); add: kinds an administrator may give
+ *   rootDir     where ADMIN.env is looked for; null: no root
+ */
+export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDir, members, base = "", cookieName = "sid", kinds = { first: "admin", signup: "staff", add: ["admin", "staff"] } }) {
   const throttle = makeThrottle();
   const conf = () => {
     const c = config.get("auth", DEFAULT_AUTH);
@@ -36,7 +44,8 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
   };
   const oauthConf = () => { const c = config.get("oauth", DEFAULT_OAUTH); for (const k of Object.keys(DEFAULT_OAUTH)) c[k] = { ...DEFAULT_OAUTH[k], ...(c[k] ?? {}) }; return c; };
   const secure = appUrl.startsWith("https");
-  const cookie = (token, maxAge) => `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+  const cookie = (token, maxAge) => `${cookieName}=${token}; Path=${base ? `${base}/` : "/"}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+  const home = (hash) => `${base}/#/${hash}`;
   const log = (req, userId, login, event) => db.query("INSERT INTO auth_log(at, user_id, login, event, ip, ua) VALUES (?, ?, ?, ?, ?, ?)").run(Date.now(), userId, login, event, ipOf(req), uaOf(req));
   const userBy = {
     id: (id) => db.query("SELECT * FROM users WHERE id = ?").get(id),
@@ -44,7 +53,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
     login: (l) => db.query("SELECT * FROM users WHERE login = ?").get(l),
     tg: (t) => db.query("SELECT * FROM users WHERE tg_id = ?").get(String(t)),
   };
-  const any = () => !!db.query("SELECT 1 FROM users WHERE kind != 'root' LIMIT 1").get();
+  const any = () => !!db.query("SELECT 1 FROM users WHERE kind NOT IN ('root', 'support') LIMIT 1").get();
   const langOf = (l) => (LANGS.includes(l) ? l : "en");
 
   // ---------- sessions ----------
@@ -60,7 +69,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
     return json({ ok: true, ...extra }, 200, { "Set-Cookie": cookie(newSession(req, user.id, method, strong), SESSION_DAYS * 86400) });
   };
   function session(req) {
-    const token = cookieOf(req, "sid");
+    const token = cookieOf(req, cookieName);
     if (!token) return null;
     const s = db.query(`SELECT u.*, s.token, s.expires_at, s.method, s.strong, s.last_at AS seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(hashToken(token));
     if (!s || s.expires_at < Date.now() || s.disabled) return null;
@@ -129,6 +138,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
   }
 
   function readRoot() {
+    if (!rootDir) return null;
     const f = join(rootDir, "ADMIN.env");
     if (!existsSync(f)) return null;
     const kv = Object.fromEntries(readFileSync(f, "utf8").split(/\r?\n/).map((l) => l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -142,7 +152,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
   async function createAccount({ login, name, email, password, lang, verified, by = null, kind, template, pending, perms, sites, instance }) {
     const first = !any();
     const id = newId();
-    const k = first ? "admin" : kind === "admin" ? "admin" : "staff";
+    const k = first ? kinds.first : kinds.add.includes(kind) ? kind : kinds.signup;
     db.query("INSERT INTO users(id, kind, login, email, name, pass, lang, email_verified_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, k, login, email || null, String(name || login).trim().slice(0, 120), password ? await Bun.password.hash(String(password)) : "", langOf(lang), verified ? Date.now() : null, by, Date.now());
     await members.add({ id, kind: k, login, email: email || null, name: String(name || login).trim().slice(0, 120), template, pending: !first && pending, perms, sites, first, by, instance: first ? instance : null });
@@ -163,7 +173,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
   function gates(s) {
     const c = conf();
     const out = [];
-    if (s.kind !== "staff" || s.created_by) return out;
+    if (s.kind !== kinds.signup || s.created_by) return out;
     if (c.require.email && (!s.email || (!s.email_verified_at && c.emailMode !== "off"))) out.push("email");
     if (c.require.telegram && telegram.ready() && !s.tg_id) out.push("telegram");
     return out;
@@ -206,7 +216,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
         return signedIn(req, userBy.id("root"), "root", true);
       }
       const u = login.includes("@") ? userBy.email(login) : userBy.login(login);
-      if (!u || !u.pass || u.disabled || u.kind === "root" || !(await Bun.password.verify(String(b.password ?? ""), u.pass))) { log(req, u?.id ?? null, login, "signin:fail"); return fail(400, "err.signin"); }
+      if (!u || !u.pass || u.disabled || u.kind === "root" || u.kind === "support" || !(await Bun.password.verify(String(b.password ?? ""), u.pass))) { log(req, u?.id ?? null, login, "signin:fail"); return fail(400, "err.signin"); }
       if (u.email && !u.email_verified_at && c.emailMode === "strict" && c.require.email) {
         if (!throttle(`verify|${u.id}`, 3, 3600e3)) sendVerify(u);
         return fail(403, "err.verifyFirst");
@@ -239,9 +249,9 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
 
     if (p === "auth/verify" && M === "GET") {
       const tk = take("verify", url.searchParams.get("t"));
-      if (!tk) return redirect("/#/signin?verify=expired");
+      if (!tk) return redirect(home("signin?verify=expired"));
       db.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ? AND email = ?").run(Date.now(), tk.user_id, tk.data.email);
-      return redirect("/#/?verified=1");
+      return redirect(home("?verified=1"));
     }
 
     // A forgotten password: the person chooses where the link goes. The answer is the same whether such an
@@ -252,7 +262,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
       const by = b.channel === "telegram" ? "telegram" : "email";
       const key = String(b.login ?? b.email ?? "").trim().toLowerCase().replace(/^@/, "");
       const u = by === "email" ? userBy.email(key) : (userBy.login(key) ?? db.query("SELECT * FROM users WHERE lower(tg_name) = ?").get(key));
-      if (u && !u.disabled && u.kind !== "root" && !throttle(`forgot|${u.id}`, 3, 3600e3)) {
+      if (u && !u.disabled && u.kind !== "root" && u.kind !== "support" && !throttle(`forgot|${u.id}`, 3, 3600e3)) {
         const t = issue("reset", u.id, { via: by }, 3600e3);
         const link = `${appUrl}/#/reset?t=${t}`;
         if (by === "email" && u.email) mail.enqueue("reset", u.email, letter("reset", u.lang, {}, link));
@@ -308,7 +318,7 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
   // ---------- OAuth ----------
   async function oauth(req, url, name, step) {
     const pc = oauthConf()[name];
-    if (demo || !pc.on || !pc.clientId) return redirect("/#/signin?oauth=off");
+    if (demo || !pc.on || !pc.clientId) return redirect(home("signin?oauth=off"));
     const redirectUri = `${appUrl}/api/auth/oauth/${name}/callback`;
     if (step === "start") {
       const s = session(req);
@@ -318,37 +328,37 @@ export function makeAuth({ db, config, box, mail, telegram, appUrl, demo, rootDi
       return redirect(st.url);
     }
     const tk = take("oauth", url.searchParams.get("state"));
-    if (!tk || tk.data.name !== name || !url.searchParams.get("code")) return redirect("/#/signin?oauth=failed");
+    if (!tk || tk.data.name !== name || !url.searchParams.get("code")) return redirect(home("signin?oauth=failed"));
     let claims;
     try { claims = await finish(name, pc, box.open(pc.secret), redirectUri, url.searchParams.get("code"), tk.data.verifier); }
-    catch (e) { console.error("oauth", name, e.message); return redirect("/#/signin?oauth=failed"); }
+    catch (e) { console.error("oauth", name, e.message); return redirect(home("signin?oauth=failed")); }
     const linked = db.query("SELECT user_id FROM oauth_links WHERE provider = ? AND sub = ?").get(name, claims.sub);
     if (tk.user_id) {
-      if (linked && linked.user_id !== tk.user_id) return redirect("/#/profile?oauth=taken");
+      if (linked && linked.user_id !== tk.user_id) return redirect(home("profile?oauth=taken"));
       db.query("INSERT OR IGNORE INTO oauth_links(provider, sub, user_id, email, created_at) VALUES (?, ?, ?, ?, ?)").run(name, claims.sub, tk.user_id, claims.email, Date.now());
       log(req, tk.user_id, claims.email, `link:${name}`);
-      return redirect("/#/profile?oauth=linked");
+      return redirect(home("profile?oauth=linked"));
     }
     let u = linked ? userBy.id(linked.user_id) : null;
     if (!u && claims.email) {
       const byMail = userBy.email(claims.email);
       if (byMail) {
         // Only an address the provider vouches for joins an existing account; otherwise link it from the profile.
-        if (!claims.verified) return redirect("/#/signin?oauth=link");
+        if (!claims.verified) return redirect(home("signin?oauth=link"));
         u = byMail;
         db.query("INSERT INTO oauth_links(provider, sub, user_id, email, created_at) VALUES (?, ?, ?, ?, ?)").run(name, claims.sub, u.id, claims.email, Date.now());
       }
     }
     if (!u) {
       const c = conf();
-      if ((!c.signup && any()) || !claims.email) return redirect("/#/signin?oauth=nosignup");
+      if ((!c.signup && any()) || !claims.email) return redirect(home("signin?oauth=nosignup"));
       u = await createAccount({ login: freeLogin(claims.email), name: claims.name || claims.email, email: claims.email, verified: claims.verified, template: c.template, pending: !c.autoApprove });
       db.query("INSERT INTO oauth_links(provider, sub, user_id, email, created_at) VALUES (?, ?, ?, ?, ?)").run(name, claims.sub, u.id, claims.email, Date.now());
       if (!claims.verified) sendVerify(u);
     }
-    if (u.disabled) return redirect("/#/signin?oauth=disabled");
+    if (u.disabled) return redirect(home("signin?oauth=disabled"));
     const res = signedIn(req, u, name, true);
-    return redirect("/#/", { "Set-Cookie": res.headers.get("Set-Cookie") });
+    return redirect(home(""), { "Set-Cookie": res.headers.get("Set-Cookie") });
   }
 
   // ---------- Telegram: /start <token> ----------
