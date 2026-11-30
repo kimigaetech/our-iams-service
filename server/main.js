@@ -203,6 +203,8 @@ function metrics(req) {
 
 const server = Bun.serve({
   port: PORT,
+  // Behind a proxy on the same server: HOST=127.0.0.1 keeps the port off the network.
+  ...(process.env.HOST ? { hostname: process.env.HOST } : {}),
   maxRequestBodySize: 200 * 1024 * 1024,
   async fetch(req, srv) {
     const url = new URL(req.url);
