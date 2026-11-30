@@ -13,7 +13,8 @@ const dir = mkdtempSync(join(tmpdir(), "iams-"));
 let proc;
 
 beforeAll(async () => {
-  proc = Bun.spawn(["bun", "server/main.js"], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, APP_URL: BASE }, stdout: "pipe", stderr: "pipe" });
+  // The running bun itself: "bun" may resolve to a bun.cmd shim on Windows, and killing the shim leaves the server.
+  proc = Bun.spawn([process.execPath, "server/main.js"], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir, APP_URL: BASE }, stdout: "pipe", stderr: "pipe" });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(`${BASE}/api/health`)).ok) return; } catch { /* starting */ } await Bun.sleep(100); }
   throw new Error("server did not start");
 });
