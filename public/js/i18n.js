@@ -6,8 +6,9 @@ import { DICT3 } from "./dict3.js";
 import { DICT4 } from "./dict4.js";
 import { DICT5 } from "./dict5.js";
 import { DICT6 } from "./dict6.js";
+import { DICT7 } from "./dict7.js";
 
-const DICT = { ...D1, ...DICT2, ...DICT3, ...DICT4, ...DICT5, ...DICT6 };
+const DICT = { ...D1, ...DICT2, ...DICT3, ...DICT4, ...DICT5, ...DICT6, ...DICT7 };
 import { L as pick } from "/shared/model.js";
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem("iams.lang")) || {}; } catch { return {}; } })();
