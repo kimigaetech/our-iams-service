@@ -17,7 +17,7 @@ export async function support(route) {
   const id = route.params[0];
   if (mode.local) return h("div", { class: "page narrow" }, h("div", { class: "note info" }, t("sup.demo")));
   const conf = await api("GET", "support/conf").catch(() => ({}));
-  const admin = S.me?.user?.kind === "admin";
+  const admin = S.me?.user?.kind === "admin" || !!S.me?.rights?.includes("support");
   if (id) return h("div", { class: `page${admin ? "" : " narrow"}` }, await threadView(id, conf, admin));
   if (admin) return inbox();
   const mine = S.me ? (await api("GET", "support/mine").catch(() => ({ items: [] }))).items : guestList();

@@ -1,7 +1,7 @@
 // Shell: router, sidebar, top bar with the appearance switcher and the language / currency popover.
 import { h, icon, toast, errText, rates } from "./ui.js";
 import { t, lang, setLang } from "./i18n.js";
-import { api, loadConfig, mode, leaveDemo } from "./api.js";
+import { api, loadConfig, mode, leaveDemo, ORG, BASE } from "./api.js";
 import { S, loadBoot, can, go, kindName } from "./state.js";
 import { BRAND } from "/shared/brand.js";
 
@@ -97,9 +97,10 @@ function sidebar(route) {
       h("div", { class: "nav-group" }, t("nav.g.setup")),
       navItem("#/catalog", "layers", t("nav.catalog"), on("catalog", "model")),
       can("settings") || can("users") || can("history") ? navItem("#/settings", "settings", t("nav.settings"), on("settings")) : null,
-      admin ? navItem("#/support", "chat", t("nav.support"), on("support"), counts.support) : null,
-      admin ? navItem("#/admin", "shield", t("nav.admin"), on("admin")) : null),
+      admin ? navItem("#/admin", "shield", t("nav.admin"), on("admin")) : null,
+      h("a", { class: "nav-item", href: "/#/support", target: "_blank", rel: "noopener", title: t("nav.support") }, icon("chat"), h("span", { class: "nav-text" }, t("nav.support")))),
     h("div", { class: "side-foot" },
+      S.me.user.owner ? h("a", { class: "nav-item", href: "/#/", title: t("org.toPlatform") }, icon("grid"), h("span", { class: "nav-text" }, t("org.toPlatform"))) : null,
       BRAND.poweredBy ? h("a", { class: "tiny faint", style: "padding:0 10px", href: BRAND.poweredBy.url, target: "_blank", rel: "noopener" }, BRAND.poweredBy.label) : h("div", { class: "tiny faint", style: "padding:0 10px" }, BRAND.name)));
 }
 function userMenu() {
@@ -110,7 +111,7 @@ function userMenu() {
       h("hr"),
       h("a", { href: "#/profile" }, icon("user", "sm"), t("nav.profile")),
       h("a", { href: "#/help" }, icon("help", "sm"), t("help.title")),
-      S.me.user.kind === "admin" ? null : h("a", { href: "#/support" }, icon("chat", "sm"), t("nav.support")),
+      h("a", { href: "/#/support", target: "_blank", rel: "noopener" }, icon("chat", "sm"), t("nav.support")),
       can("settings") ? h("a", { href: "#/start" }, icon("star", "sm"), t("start.title")) : null,
       h("div", { style: "padding:6px 10px" }, lookSwitcher(true)),
       h("div", { class: "only-sm menu-lang" }, langRows(true)),
@@ -120,7 +121,7 @@ function userMenu() {
 async function signOut() {
   await api("POST", "auth/signout").catch(() => {});
   if (mode.local) leaveDemo();
-  location.hash = "#/";
+  location.href = `${BASE}/#/`;
   location.reload();
 }
 function topbar() {
@@ -211,12 +212,13 @@ export async function render() {
   const accountBar = (await import("./pages/account.js")).verifyBar();
   const shell = h("div", { class: "shell", onclick: (e) => { if (e.target === e.currentTarget) toggleNav(false); } }, sidebar(route), h("div", { class: "main" },
     mode.local ? demoBar() : null,
+    orgBar(),
     accountBar,
     topbar(), page), tabbar(route));
   app.replaceChildren(shell);
   if (!route.query.has("keep")) window.scrollTo(0, 0);
 }
-export const rerender = () => render();
+export const rerender = () => (ORG ? render() : import("./platform.js").then((m) => m.rerender()));
 const notFound = () => h("div", { class: "page" }, h("div", { class: "empty" }, icon("alert"), h("b", {}, t("ui.notFound")), h("a", { class: "btn", href: "#/" }, t("nav.home"))));
 
 function demoBar() {
@@ -237,7 +239,7 @@ export async function refreshCounts() {
       const q = await api("GET", `books/requests?open=1&${can("request_manage") ? "status=new" : "mine=1"}&limit=1`);
       counts.requests = q.total;
     }
-    if (S.me.user.kind === "admin" && !mode.local) counts.support = (await api("GET", "support/inbox")).items.filter((x) => x.waiting).length;
+
   } catch { /* the badge is optional */ }
 }
 
@@ -275,7 +277,29 @@ function stackTables() {
 let stackQueued = false;
 new MutationObserver(() => { if (!stackQueued) { stackQueued = true; requestAnimationFrame(() => { stackQueued = false; stackTables(); }); } }).observe(app, { childList: true, subtree: true });
 
+/**
+ * What the platform says about this organization: support looking in, the trial, an unpaid or read-only state,
+ * limits of the plan close to the end.
+ */
+function orgBar() {
+  const o = S.me?.org;
+  if (!o) return null;
+  const days = (t) => Math.max(0, Math.ceil((t - Date.now()) / 86400e3));
+  const owner = S.me.user.owner;
+  const pay = owner ? h("a", { href: "/#/" }, t("org.manage")) : null;
+  const bars = [];
+  if (S.me.user.support) bars.push(h("div", { class: "ro-bar info-bar" }, icon("shield", "sm"), " ", t("org.supportSession", { until: new Date(o.supportUntil).toLocaleString() })));
+  if (o.status === "trial" && o.trialEnds) bars.push(h("div", { class: "ro-bar info-bar" }, t("org.trial", { days: days(o.trialEnds) }), " ", pay));
+  if (o.status === "past_due") bars.push(h("div", { class: "ro-bar" }, t("org.pastDue"), " ", pay));
+  if (o.status === "readonly") bars.push(h("div", { class: "ro-bar" }, t("org.readonly"), " ", pay));
+  if (o.status === "suspended") bars.push(h("div", { class: "ro-bar bad-bar" }, t("org.suspended"), " ", pay));
+  const near = Object.entries(o.limits ?? {}).filter(([k, lim]) => lim !== null && lim !== undefined && lim > 0 && (o.usage?.[k] ?? 0) / lim >= 0.8);
+  if (near.length && S.me.user.kind === "admin") bars.push(h("div", { class: "ro-bar" }, t("org.near", { list: near.map(([k, lim]) => `${t(`lim.${k}`)} ${o.usage[k]}/${lim}`).join(", ") }), " ", pay));
+  return bars.length ? h("div", {}, bars) : null;
+}
+
 async function start() {
+  if (!ORG) { (await import("./platform.js")).start(); return; }
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});
   import("./offline.js").then((m) => m.flush()).catch(() => {});
   S.cfg = await loadConfig();

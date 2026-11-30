@@ -2,17 +2,18 @@
 // contacts, mail, the sign-in log. Administrators only.
 import { h, icon, fmtDate, select, field, toast, confirmDialog, errText } from "../ui.js";
 import { t, L } from "../i18n.js";
-import { api, mode } from "../api.js";
+import { api, mode, ORG } from "../api.js";
 import { S, go, act } from "../state.js";
 
-const TABS = ["signin", "telegram", "support", "mail", "authlog"];
+/** The platform sets every channel; an organization only its sign-in rules and the access of the platform's support. */
+const TABS = ORG ? ["signin", "access", "authlog"] : ["signin", "telegram", "support", "mail", "authlog"];
 
 export async function admin(route) {
-  if (S.me.user.kind !== "admin") return h("div", { class: "page" }, h("div", { class: "note bad" }, t("err.forbidden")));
+  if (S.me.user.kind !== "admin" && !S.me.rights?.includes("settings")) return h("div", { class: "page" }, h("div", { class: "note bad" }, t("err.forbidden")));
   const tab = TABS.includes(route.params[0]) ? route.params[0] : "signin";
-  const body = mode.local ? h("div", { class: "note info" }, t("adm.demo")) : await ({ signin, telegram, support, mail: mailTab, authlog })[tab]();
+  const body = mode.local ? h("div", { class: "note info" }, t("adm.demo")) : await ({ signin, telegram, support, mail: mailTab, authlog, access })[tab]();
   return h("div", { class: "page" },
-    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav.admin")), h("p", { class: "sub" }, t("adm.sub")))),
+    h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav.admin")), h("p", { class: "sub" }, t(ORG ? "org.adminSub" : "adm.sub")))),
     h("div", { class: "seg", style: "flex-wrap:wrap" }, TABS.map((k) => h("a", { class: k === tab ? "on" : "", href: `#/admin/${k}` }, t(`adm.tab.${k}`)))),
     body);
 }
@@ -26,7 +27,7 @@ async function signin() {
   const signup = h("input", { type: "checkbox", checked: a.signup });
   const needEmail = h("input", { type: "checkbox", checked: a.require.email });
   const needTg = h("input", { type: "checkbox", checked: a.require.telegram, disabled: !p.telegram.on });
-  const tpl = select("template", (S.boot.settings.templates ?? []).map((x) => [x.id, L(x.name)]), a.template);
+  const tpl = select("template", (S.boot?.settings?.templates ?? []).map((x) => [x.id, L(x.name)]), a.template);
   const auto = h("input", { type: "checkbox", checked: a.autoApprove });
   const emailMode = select("emailMode", ["off", "soft", "strict"].map((m) => [m, t(`adm.em.${m}`)]), a.emailMode);
   const minLength = h("input", { type: "number", min: 8, max: 64, value: a.policy.minLength });
@@ -58,7 +59,28 @@ async function signin() {
   const provs = ["google", "microsoft"].map(prov);
   const oauthCard = h("div", { class: "card stack" }, h("h2", {}, t("adm.oauthTitle")), h("p", { class: "small muted" }, t("adm.oauthHint")), provs.map((x) => x.el),
     saveRow(() => save("oauth", Object.fromEntries(provs.map((x) => [x.k, { on: x.on.checked, clientId: x.id.value, secret: x.secret.value, ...(x.tenant ? { tenant: x.tenant.value } : {}) }])))));
+  if (ORG) {
+    // An organization: who may sign in and how; accounts are made by its administrators, never by sign-up.
+    const policyCard = h("div", { class: "card stack" }, h("h2", {}, t("adm.policy")), h("p", { class: "small muted" }, t("org.policyHint")),
+      h("div", { class: "form-grid" }, field(t("adm.emailMode"), emailMode, { hint: t(`adm.em.${a.emailMode}.d`) })),
+      h("div", { class: "form-grid" }, field(t("adm.minLength"), minLength), field(t("adm.minEntropy"), minEntropy, { hint: t("adm.minEntropyHint") }), field(t("adm.classesUntil"), classesUntil, { hint: t("adm.classesUntilHint") })),
+      h("p", { class: "small muted" }, t("org.require2faHint"), " ", h("a", { href: "#/settings/company" }, t("nav.settings"))),
+      saveRow(() => save("auth", { emailMode: emailMode.value, policy: { minLength: minLength.value, minEntropy: minEntropy.value, classesUntil: classesUntil.value } })));
+    return h("div", { class: "stack" }, policyCard);
+  }
   return h("div", { class: "stack" }, authCard, oauthCard);
+}
+
+/** Access of the platform's support to this organization: given for a number of days, taken back at once. */
+async function access() {
+  const r = await api("GET", "admin/support");
+  const open = r.until > Date.now();
+  const days = select("days", [1, 3, 7, 14, 30].map((d) => [d, t("org.days", { n: d })]), 3);
+  return h("div", { class: "card stack" }, h("h2", {}, t("org.access")), h("p", { class: "small muted" }, t("org.accessHint")),
+    open ? h("div", { class: "note warn" }, icon("shield", "sm"), t("org.accessOpen", { until: new Date(r.until).toLocaleString() })) : h("div", { class: "note" }, icon("shield", "sm"), t("org.accessClosed")),
+    h("div", { class: "row" }, days,
+      h("button", { class: "btn primary", onclick: async () => { if (await act(() => api("PUT", "admin/support", { days: Number(days.value) }), t("ui.saved"))) go("#/admin/access"); } }, open ? t("org.accessExtend") : t("org.accessGive")),
+      open ? h("button", { class: "btn danger ghost", onclick: async () => { if (await act(() => api("PUT", "admin/support", { days: 0 }), t("ui.saved"))) go("#/admin/access"); } }, t("org.accessTake")) : null));
 }
 
 async function telegram() {

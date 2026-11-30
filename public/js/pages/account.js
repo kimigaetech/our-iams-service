@@ -2,7 +2,7 @@
 // start, sign-up, a forgotten password, invitations; what a session still has to do; the profile; notices.
 import { h, icon, field, select, errText, toast, formDialog, fmtDate, ago, empty, dialog } from "../ui.js";
 import { t, lang } from "../i18n.js";
-import { api, books, mode } from "../api.js";
+import { api, books, mode, ORG } from "../api.js";
 import { S, go, act } from "../state.js";
 import { checkPassword } from "/shared/password.js";
 import { noticeText, NOTICE_KINDS } from "/shared/notices.js";
@@ -46,14 +46,14 @@ function oauthButtons() {
     h("div", { class: "or" }, h("span", {}, t("auth.or"))),
     list.map((p) => h("a", { class: "btn block", href: `/api/auth/oauth/${p}/start` }, icon(p === "google" ? "globe" : "grid", "sm"), t(`auth.with.${p}`))));
 }
-const supportLink = () => h("a", { href: "#/support" }, icon("help", "sm"), " ", t("sup.write"));
+const supportLink = () => h("a", { href: ORG ? "/#/support" : "#/support", target: ORG ? "_blank" : null }, icon("help", "sm"), " ", t("sup.write"));
 
 export function signinCard(query) {
   const login = loginInput({ required: true, placeholder: t("ph.login") });
   const pass = h("input", { type: "password", autocomplete: "current-password", required: true });
   const err = h("div", { class: "note bad hidden" });
   const q = query ?? new URLSearchParams();
-  const msg = q.get("verify") === "expired" ? t("auth.linkExpired") : q.get("oauth") ? t(`auth.oauth.${q.get("oauth")}`) : q.get("reset") ? t("auth.resetDone") : null;
+  const msg = q.get("verify") === "expired" ? t("auth.linkExpired") : q.get("oauth") ? t(`auth.oauth.${q.get("oauth")}`) : q.get("reset") ? t("auth.resetDone") : q.get("bridge") ? t(`org.bridge.${q.get("bridge")}`) : null;
   const card = h("form", { class: "card auth-card stack", onsubmit: async (e) => {
     e.preventDefault();
     try {
@@ -63,6 +63,7 @@ export function signinCard(query) {
     } catch (x) { showErr(err, x); }
   } },
   h("h2", {}, t("auth.signin")),
+  ORG && S.cfg?.org ? h("p", { class: "small muted" }, t("org.signinHint", { name: S.cfg.org.name, n: S.cfg.org.n })) : null,
   msg ? h("div", { class: "note info" }, msg) : null,
   field(t("auth.login"), login), field(t("auth.password"), pass), err,
   h("button", { class: "btn primary block lg" }, t("auth.signin")),
@@ -70,6 +71,7 @@ export function signinCard(query) {
   h("div", { class: "row small", style: "justify-content:space-between" },
     h("a", { href: "#/forgot" }, t("auth.forgot")),
     S.cfg?.auth?.signup ? h("span", { class: "muted" }, t("auth.noAccount"), " ", h("a", { href: "#/signup" }, t("auth.signup"))) : null),
+  ORG ? h("p", { class: "small muted" }, t("org.ownerHint"), " ", h("a", { href: "/#/signin" }, t("org.platformSignin"))) : null,
   h("p", { class: "small" }, supportLink()));
   return card;
 }
@@ -105,7 +107,7 @@ export function codeCard({ challenge, method }, { onDone } = {}) {
 }
 
 /** Sign-up: a login and a password; e-mail when the instance requires it (or the person wants letters). */
-export function signupCard(cfg) {
+export function signupCard(cfg, { fields = [], collect = () => ({}), check = () => null } = {}) {
   const a = cfg.auth ?? {};
   const name = h("input", { autocomplete: "name", required: true, placeholder: t("ph.personName") });
   const login = loginInput({ required: true, pattern: "[a-z0-9][a-z0-9._\\-]{1,39}", placeholder: t("ph.newLogin") });
@@ -115,8 +117,10 @@ export function signupCard(cfg) {
   const card = h("form", { class: "card auth-card stack", onsubmit: async (e) => {
     e.preventDefault();
     if (!pw.check().ok) return pwFail(err, { code: "err.passwordPolicy", params: { problems: pw.check().problems } });
+    const bad = check();
+    if (bad) return pwFail(err, { code: bad });
     try {
-      const r = await api("POST", "auth/signup", { name: name.value, login: login.value.trim().toLowerCase(), email: email.value, password: pw.input.value, lang: lang.ui });
+      const r = await api("POST", "auth/signup", { name: name.value, login: login.value.trim().toLowerCase(), email: email.value, password: pw.input.value, lang: lang.ui, ...collect() });
       if (r.verify) return card.replaceWith(h("div", { class: "card auth-card stack" }, h("h2", {}, t("auth.checkMail")), h("p", {}, t("auth.checkMailText", { email: email.value }))));
       reload();
     } catch (x) { pwFail(err, x); }
@@ -128,6 +132,7 @@ export function signupCard(cfg) {
   field(a.require?.email ? t("auth.email") : t("auth.emailOptional"), email, { req: !!a.require?.email, hint: a.require?.email ? null : t("auth.emailWhy") }),
   field(t("auth.password"), pw.el, { req: true }),
   a.require?.telegram && a.telegram?.on ? h("div", { class: "note info" }, icon("send", "sm"), t("auth.telegramNext")) : null,
+  fields,
   err,
   h("button", { class: "btn primary block lg" }, t("auth.create")),
   oauthButtons(),
@@ -315,10 +320,10 @@ export async function profile(route) {
   const u = S.me.user;
   const cards = [mainCard(u)];
   if (!mode.local && !u.root) {
-    cards.push(passwordCard(u), twofaCard(u), telegramCard(u));
-    cards.push(await linksCard(route), await sessionsCard());
+    cards.push(passwordCard(u), twofaCard(u), S.cfg?.auth?.telegram?.on ? telegramCard(u) : null);
+    cards.push(ORG ? null : await linksCard(route), await sessionsCard());
   }
-  cards.push(noticePrefsCard(u));
+  if (ORG) cards.push(noticePrefsCard(u));
   return h("div", { class: "page narrow" },
     h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("nav.profile")), h("p", { class: "sub" }, h("span", { class: "mono" }, u.login ?? ""), " · ", t(`kind.${u.kind}`)))),
     ...cards);
