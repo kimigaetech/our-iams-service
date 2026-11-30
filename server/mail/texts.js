@@ -32,6 +32,21 @@ const T = {
     ru: ["Поддержка {no}: {name}", "{name} ({contact}) пишет:\n{text}", "Ответить"],
     ka: ["მხარდაჭერა {no}: {name}", "{name} ({contact}) წერს:\n{text}", "პასუხი"],
   },
+  invoice: {
+    en: ["Invoice {no} for {org}", "Invoice {no}: {amount} for {plan}, {from} – {to}. Due by {due}.", "Open and pay"],
+    ru: ["Счёт {no} для {org}", "Счёт {no}: {amount} за {plan}, {from} – {to}. Оплатить до {due}.", "Открыть и оплатить"],
+    ka: ["ინვოისი {no} — {org}", "ინვოისი {no}: {amount} — {plan}, {from} – {to}. გადახდის ვადა: {due}.", "გახსნა და გადახდა"],
+  },
+  paid: {
+    en: ["Payment received: {no}", "Thank you: {amount} for {org} is paid. The plan runs until {to}.", "Open the invoice"],
+    ru: ["Оплата получена: {no}", "Спасибо: {amount} за {org} оплачено. Тариф действует до {to}.", "Открыть счёт"],
+    ka: ["გადახდა მიღებულია: {no}", "გმადლობთ: {amount} — {org} გადახდილია. ტარიფი მოქმედებს {to}-მდე.", "ინვოისის გახსნა"],
+  },
+  orgStatus: {
+    en: ["{org}: {status}", "{text}", "Open the organization"],
+    ru: ["{org}: {status}", "{text}", "Открыть организацию"],
+    ka: ["{org}: {status}", "{text}", "ორგანიზაციის გახსნა"],
+  },
   code: {
     en: ["Sign-in code {code}", "Your sign-in code: {code}. It works for 10 minutes. If you did not try to sign in, change your password.", ""],
     ru: ["Код входа {code}", "Ваш код входа: {code}. Он действует 10 минут. Если вы не пытались войти, смените пароль.", ""],
