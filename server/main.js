@@ -37,6 +37,8 @@ const config = makeConfig(db);
 const mail = makeMail({ db, config, box, appHost: new URL(APP_URL).hostname, resolver: systemResolver, checkResolver: dohResolver() });
 mail.setConf = (m) => config.set("mail", m);
 if (DEMO && !config.get("mail", null)) config.set("mail", { mode: "log" });
+// The first mode of mail on a new server (log | direct | relay); later it is set in the console.
+if (!DEMO && process.env.MAIL_MODE && !config.get("mail", null)) config.set("mail", { mode: process.env.MAIL_MODE });
 
 // ---------- cells ----------
 let cellSecret = process.env.CELL_SECRET || "";
