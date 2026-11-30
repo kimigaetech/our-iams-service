@@ -15,24 +15,22 @@ Plain Bun (HTTP, SQLite, password hashing) and `sharp` for photos. No framework,
 
 [Русский](README_RU.md)
 
-![The main page](docs/screenshots/01-landing.png)
+![KimigaeTech IAMS: the console and the client on a phone](docs/slides/01-overview.png)
 
-| Organizations of a client | Plan, usage and payment of one organization |
+| Desktop, tablet and phone | Clients and their organizations |
 |---|---|
-| ![Organizations with usage of their plans](docs/screenshots/04-client-orgs.png) | ![Plan, limits and the short address](docs/screenshots/05-org-plan.png) |
-| **How to pay: a saved card, a provider, a transfer** | **An invoice as a document** |
-| ![Payment choice: Bank of Georgia, transfer, PayPal](docs/screenshots/06-pay-dialog.png) | ![Invoice with the seller, the buyer and the tax note](docs/screenshots/07-invoice.png) |
-| **The console of the team** | **One organization in the console** |
-| ![Revenue, open invoices, organizations by status and region](docs/screenshots/08-console.png) | ![Owner, plan, overrides, invoices and usage](docs/screenshots/09-console-org.png) |
-| **The books inside an organization** | **Access of support, given by the organization** |
-| ![The dashboard of Batumi Market](docs/screenshots/12-org-books.png) | ![Support access for a number of days](docs/screenshots/13-org-support-access.png) |
+| ![The same console on three screens](docs/slides/02-responsive.png) | ![Plan, usage, billing details and the short address](docs/slides/03-client.png) |
+| **Payments by region** | **One organization in the console** |
+| ![Payment choice and an invoice](docs/slides/04-payments.png) | ![Owner, plan, overrides, invoices and usage](docs/slides/05-console.png) |
+| **Plans and limits** | **Inside an organization** |
+| ![Plans with limits and parts of the product](docs/slides/06-plans.png) | ![The books of Batumi Market on desktop and phone](docs/slides/07-inside.png) |
+| **Support access** | **The site** |
+| ![Support looks inside only while allowed](docs/slides/08-support-access.png) | ![Landing, pricing, phone](docs/slides/09-site.png) |
+| **How it is built** | **The demo** |
+| ![Stack, figures and architecture](docs/slides/10-stack.png) | ![Every role one click away](docs/slides/11-demo.png) |
 
-| The client, on a phone | Store staff, on a phone | The console, on a phone |
-|---|---|---|
-| ![Organizations on a phone](docs/screenshots/21-client-orgs-phone.png) | ![Repair requests of a store](docs/screenshots/23-store-staff-phone.png) | ![Console overview on a phone](docs/screenshots/24-console-phone.png) |
-
-More in [docs/screenshots](docs/screenshots): pricing, the demo sign-in, plans, payment settings, the Paddle test
-checkout, a tablet. `bun tools/shots-saas.js` is not part of the repository; the shots come from `bun run demo`.
+Plain screenshots are in [docs/screenshots](docs/screenshots): pricing, the demo sign-in, payment settings, the
+Paddle test checkout, a tablet and phones. They come from `bun run demo`.
 
 ## Run locally
 
