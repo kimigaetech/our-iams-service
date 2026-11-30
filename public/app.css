@@ -230,6 +230,7 @@ input[type=color] { padding: 2px; width: 48px; }
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; }
 table.t { width: 100%; border-collapse: collapse; font-size: .95em; }
+table.t.stack { display: table; } /* "stack" marks tables for the phone layout; on wider screens it is not the flex .stack */
 .t th { text-align: left; font-weight: 600; font-size: .8em; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--surface); position: sticky; top: 0; }
 .t td { padding: var(--cell-py) 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .t tr:last-child td { border-bottom: 0; }
